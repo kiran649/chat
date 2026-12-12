@@ -1,0 +1,395 @@
+{
+  "entities": {
+    "ChatDocument": {
+      "title": "ChatDocument",
+      "description": "A saved 1-on-1 conversation document keyed by the verified Google user UID.",
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 32,
+          "pattern": "^MC-[A-Z0-9\\-]+$",
+          "description": "Human-readable conversation identifier."
+        },
+        "visitorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the Gmail visitor."
+        },
+        "visitorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Verified Gmail/Google email address of the visitor."
+        },
+        "visitorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name from Google account."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120,
+          "description": "Conversation subject or title."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "resolved"],
+          "description": "Current conversation status."
+        },
+        "messageCount": {
+          "type": "integer",
+          "description": "Total number of messages in this conversation (0 to 100000)."
+        },
+        "unreadByAdmin": {
+          "type": "integer",
+          "description": "Number of visitor messages not yet read by the administrator."
+        },
+        "unreadByVisitor": {
+          "type": "integer",
+          "description": "Number of host replies not yet read by the visitor."
+        },
+        "lastMessagePreview": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160,
+          "description": "Excerpt of the most recent message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the conversation was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest activity."
+        }
+      },
+      "required": [
+        "conversationId",
+        "visitorUid",
+        "visitorEmail",
+        "visitorName",
+        "title",
+        "status",
+        "messageCount",
+        "unreadByAdmin",
+        "unreadByVisitor",
+        "lastMessagePreview",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "An individual message entry stored inside a conversation document.",
+      "type": "object",
+      "properties": {
+        "sender": {
+          "type": "string",
+          "enum": ["visitor", "host"],
+          "description": "Role of the message sender."
+        },
+        "senderName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name of the sender."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 4000,
+          "description": "Message text content."
+        },
+        "readByAdmin": {
+          "type": "boolean",
+          "description": "Whether the administrator has read this message."
+        },
+        "readByVisitor": {
+          "type": "boolean",
+          "description": "Whether the visitor has read this message."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the message was created."
+        }
+      },
+      "required": ["sender", "senderName", "text", "readByAdmin", "readByVisitor", "createdAt"]
+    },
+    "CallSession": {
+      "title": "CallSession",
+      "description": "WebRTC signaling document for in-website voice and video calls.",
+      "type": "object",
+      "properties": {
+        "callType": {
+          "type": "string",
+          "enum": ["voice", "video"],
+          "description": "Media mode of the call."
+        },
+        "callerUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the call initiator."
+        },
+        "callerRole": {
+          "type": "string",
+          "enum": ["visitor", "host"],
+          "description": "Role of the call initiator."
+        },
+        "callerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name of the call initiator."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ringing", "connected", "ended", "declined"],
+          "description": "Lifecycle state of the WebRTC call."
+        },
+        "offerSdp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000,
+          "description": "Serialized WebRTC SDP offer."
+        },
+        "answerSdp": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 20000,
+          "description": "Serialized WebRTC SDP answer."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when call was initiated."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of latest signaling update."
+        }
+      },
+      "required": [
+        "callType",
+        "callerUid",
+        "callerRole",
+        "callerName",
+        "status",
+        "offerSdp",
+        "answerSdp",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "IceCandidate": {
+      "title": "IceCandidate",
+      "description": "WebRTC ICE candidate record for peer connection negotiation.",
+      "type": "object",
+      "properties": {
+        "candidate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000,
+          "description": "ICE candidate string."
+        },
+        "sdpMid": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 64,
+          "description": "Media stream ID."
+        },
+        "sdpMLineIndex": {
+          "type": "integer",
+          "description": "Media line index (0 to 32)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when ICE candidate was added."
+        }
+      },
+      "required": ["candidate", "sdpMid", "sdpMLineIndex", "createdAt"]
+    },
+    "ActivityLog": {
+      "title": "ActivityLog",
+      "description": "Login and user activity audit record visible exclusively to the administrator.",
+      "type": "object",
+      "properties": {
+        "actorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the user."
+        },
+        "actorEmail": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Verified Gmail/Google email of the user."
+        },
+        "actorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Display name of the user."
+        },
+        "eventType": {
+          "type": "string",
+          "enum": [
+            "login",
+            "chat_opened",
+            "message_sent",
+            "export_pdf",
+            "export_txt",
+            "call_started",
+            "call_ended",
+            "previous_chats_unlocked",
+            "conversation_deleted"
+          ],
+          "description": "Type of activity performed."
+        },
+        "details": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 500,
+          "description": "Human-readable description of the activity."
+        },
+        "emailNotified": {
+          "type": "boolean",
+          "description": "Whether this activity entry has been included in a Gmail notification."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when activity occurred."
+        }
+      },
+      "required": [
+        "actorUid",
+        "actorEmail",
+        "actorName",
+        "eventType",
+        "details",
+        "emailNotified",
+        "createdAt"
+      ]
+    },
+    "AdminProfile": {
+      "title": "AdminProfile",
+      "description": "Administrator profile record strictly isolated to the verified owner.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "description": "Firebase Auth UID of the administrator."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Public host display name shown to visitors."
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 120,
+          "description": "Verified administrator email."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner"],
+          "description": "Fixed administrator role."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was last updated."
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "PlatformSettings": {
+      "title": "PlatformSettings",
+      "description": "Platform configuration and retention policy managed by the administrator.",
+      "type": "object",
+      "properties": {
+        "hostDisplayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Name shown for the site owner in chat threads."
+        },
+        "retentionDays": {
+          "type": "integer",
+          "description": "Published document retention period in days (1 to 3650)."
+        },
+        "acceptingNewChats": {
+          "type": "boolean",
+          "description": "Whether new visitor conversations can currently be started."
+        },
+        "supportNotice": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Short notice displayed on the chat screen."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when settings were last saved."
+        }
+      },
+      "required": ["hostDisplayName", "retentionDays", "acceptingNewChats", "supportNotice", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/chats/{chatId}": {
+      "schema": { "$ref": "#/entities/ChatDocument" },
+      "description": "Conversation documents keyed by verified Google user UID."
+    },
+    "/chats/{chatId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Ordered message entries inside a user's conversation document."
+    },
+    "/chats/{chatId}/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallSession" },
+      "description": "WebRTC signaling sessions for voice and video calls."
+    },
+    "/chats/{chatId}/calls/{callId}/callerCandidates/{candId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "ICE candidates emitted by the call initiator."
+    },
+    "/chats/{chatId}/calls/{callId}/calleeCandidates/{candId}": {
+      "schema": { "$ref": "#/entities/IceCandidate" },
+      "description": "ICE candidates emitted by the call recipient."
+    },
+    "/activity_logs/{logId}": {
+      "schema": { "$ref": "#/entities/ActivityLog" },
+      "description": "Login and user activity audit logs accessible only to the administrator."
+    },
+    "/admin_profiles/{uid}": {
+      "schema": { "$ref": "#/entities/AdminProfile" },
+      "description": "Private administrator profile isolated to the verified owner."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/PlatformSettings" },
+      "description": "Platform configuration and retention policy document."
+    }
+  }
+}

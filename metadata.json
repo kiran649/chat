@@ -1,0 +1,6 @@
+{
+  "name": "MINI CHAT.AI.STUDIO",
+  "description": "Your Conversations. Your Code. Your History. Secret-code-gated direct messaging with Google authentication, activity alerts, and in-website voice and video calls.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

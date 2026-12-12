@@ -1,0 +1,533 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Shared Hardened Primitives ---
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser()
+        && request.auth.token.email.lower() == 'bharadwajkirann7@gmail.com';
+    }
+
+    function isChatOwner(chatId) {
+      return isVerifiedUser() && request.auth.uid == chatId;
+    }
+
+    function isValidId(id) {
+      return id is string
+        && id.size() >= 1
+        && id.size() <= 128
+        && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    // --- Validation Blueprints ---
+    function isValidChatDocument(data, chatId) {
+      return data.keys().hasAll([
+          'conversationId',
+          'visitorUid',
+          'visitorEmail',
+          'visitorName',
+          'title',
+          'status',
+          'messageCount',
+          'unreadByAdmin',
+          'unreadByVisitor',
+          'lastMessagePreview',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'conversationId',
+          'visitorUid',
+          'visitorEmail',
+          'visitorName',
+          'title',
+          'status',
+          'messageCount',
+          'unreadByAdmin',
+          'unreadByVisitor',
+          'lastMessagePreview',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.conversationId is string
+        && data.conversationId.size() >= 10
+        && data.conversationId.size() <= 32
+        && data.conversationId.matches('^MC-[A-Z0-9\\-]+$')
+        && data.visitorUid is string
+        && data.visitorUid == chatId
+        && data.visitorEmail is string
+        && data.visitorEmail.size() >= 3
+        && data.visitorEmail.size() <= 120
+        && data.visitorName is string
+        && data.visitorName.size() >= 1
+        && data.visitorName.size() <= 60
+        && data.title is string
+        && data.title.size() >= 0
+        && data.title.size() <= 120
+        && data.status is string
+        && data.status in ['open', 'resolved']
+        && data.messageCount is int
+        && data.messageCount >= 0
+        && data.messageCount <= 100000
+        && data.unreadByAdmin is int
+        && data.unreadByAdmin >= 0
+        && data.unreadByAdmin <= 100000
+        && data.unreadByVisitor is int
+        && data.unreadByVisitor >= 0
+        && data.unreadByVisitor <= 100000
+        && data.lastMessagePreview is string
+        && data.lastMessagePreview.size() >= 0
+        && data.lastMessagePreview.size() <= 160
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data) {
+      return data.keys().hasAll([
+          'sender',
+          'senderName',
+          'text',
+          'readByAdmin',
+          'readByVisitor',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'sender',
+          'senderName',
+          'text',
+          'readByAdmin',
+          'readByVisitor',
+          'createdAt'
+        ])
+        && data.sender is string
+        && data.sender in ['visitor', 'host']
+        && data.senderName is string
+        && data.senderName.size() >= 1
+        && data.senderName.size() <= 60
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 4000
+        && data.readByAdmin is bool
+        && data.readByVisitor is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidCallSession(data) {
+      return data.keys().hasAll([
+          'callType',
+          'callerUid',
+          'callerRole',
+          'callerName',
+          'status',
+          'offerSdp',
+          'answerSdp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'callType',
+          'callerUid',
+          'callerRole',
+          'callerName',
+          'status',
+          'offerSdp',
+          'answerSdp',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.callType is string
+        && data.callType in ['voice', 'video']
+        && data.callerUid is string
+        && data.callerUid.size() >= 1
+        && data.callerUid.size() <= 128
+        && data.callerRole is string
+        && data.callerRole in ['visitor', 'host']
+        && data.callerName is string
+        && data.callerName.size() >= 1
+        && data.callerName.size() <= 60
+        && data.status is string
+        && data.status in ['ringing', 'connected', 'ended', 'declined']
+        && data.offerSdp is string
+        && data.offerSdp.size() >= 0
+        && data.offerSdp.size() <= 20000
+        && data.answerSdp is string
+        && data.answerSdp.size() >= 0
+        && data.answerSdp.size() <= 20000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidIceCandidate(data) {
+      return data.keys().hasAll(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'])
+        && data.keys().hasOnly(['candidate', 'sdpMid', 'sdpMLineIndex', 'createdAt'])
+        && data.candidate is string
+        && data.candidate.size() >= 1
+        && data.candidate.size() <= 2000
+        && data.sdpMid is string
+        && data.sdpMid.size() >= 0
+        && data.sdpMid.size() <= 64
+        && data.sdpMLineIndex is int
+        && data.sdpMLineIndex >= 0
+        && data.sdpMLineIndex <= 32
+        && data.createdAt is timestamp;
+    }
+
+    function isValidActivityLog(data) {
+      return data.keys().hasAll([
+          'actorUid',
+          'actorEmail',
+          'actorName',
+          'eventType',
+          'details',
+          'emailNotified',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'actorUid',
+          'actorEmail',
+          'actorName',
+          'eventType',
+          'details',
+          'emailNotified',
+          'createdAt'
+        ])
+        && data.actorUid is string
+        && data.actorUid.size() >= 1
+        && data.actorUid.size() <= 128
+        && data.actorEmail is string
+        && data.actorEmail.size() >= 3
+        && data.actorEmail.size() <= 120
+        && data.actorName is string
+        && data.actorName.size() >= 1
+        && data.actorName.size() <= 60
+        && data.eventType is string
+        && data.eventType in [
+          'login',
+          'chat_opened',
+          'message_sent',
+          'export_pdf',
+          'export_txt',
+          'call_started',
+          'call_ended',
+          'previous_chats_unlocked',
+          'conversation_deleted'
+        ]
+        && data.details is string
+        && data.details.size() >= 0
+        && data.details.size() <= 500
+        && data.emailNotified is bool
+        && data.createdAt is timestamp;
+    }
+
+    function isValidAdminProfile(data, uid) {
+      return data.keys().hasAll([
+          'uid',
+          'displayName',
+          'email',
+          'role',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid',
+          'displayName',
+          'email',
+          'role',
+          'createdAt',
+          'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == uid
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 80
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 120
+        && data.email.lower() == 'bharadwajkirann7@gmail.com'
+        && data.role == 'owner'
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlatformSettings(data) {
+      return data.keys().hasAll([
+          'hostDisplayName',
+          'retentionDays',
+          'acceptingNewChats',
+          'supportNotice',
+          'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'hostDisplayName',
+          'retentionDays',
+          'acceptingNewChats',
+          'supportNotice',
+          'updatedAt'
+        ])
+        && data.hostDisplayName is string
+        && data.hostDisplayName.size() >= 1
+        && data.hostDisplayName.size() <= 60
+        && data.retentionDays is int
+        && data.retentionDays >= 1
+        && data.retentionDays <= 3650
+        && data.acceptingNewChats is bool
+        && data.supportNotice is string
+        && data.supportNotice.size() >= 0
+        && data.supportNotice.size() <= 240
+        && data.updatedAt is timestamp;
+    }
+
+    // --- /chats/{chatId} ---
+    match /chats/{chatId} {
+      allow get: if isValidId(chatId) && (isAdmin() || isChatOwner(chatId));
+      allow list: if isAdmin();
+
+      allow create: if isValidId(chatId)
+        && isChatOwner(chatId)
+        && isValidChatDocument(incoming(), chatId)
+        && incoming().visitorEmail.lower() == request.auth.token.email.lower()
+        && incoming().status == 'open'
+        && incoming().messageCount == 0
+        && incoming().unreadByAdmin == 0
+        && incoming().unreadByVisitor == 0
+        && incoming().lastMessagePreview == ''
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isValidId(chatId)
+        && isValidChatDocument(incoming(), chatId)
+        && incoming().conversationId == existing().conversationId
+        && incoming().visitorUid == existing().visitorUid
+        && incoming().visitorEmail == existing().visitorEmail
+        && incoming().visitorName == existing().visitorName
+        && incoming().title == existing().title
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'messageCount',
+              'unreadByAdmin',
+              'unreadByVisitor',
+              'lastMessagePreview',
+              'updatedAt'
+            ]))
+          || (isChatOwner(chatId)
+            && existing().status == 'open'
+            && incoming().status == 'open'
+            && incoming().unreadByVisitor == existing().unreadByVisitor
+            && incoming().messageCount == existing().messageCount + 1
+            && incoming().unreadByAdmin == existing().unreadByAdmin + 1
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'messageCount',
+              'unreadByAdmin',
+              'lastMessagePreview',
+              'updatedAt'
+            ]))
+          || (isChatOwner(chatId)
+            && existing().status == 'open'
+            && incoming().status == 'open'
+            && incoming().unreadByVisitor == 0
+            && incoming().messageCount == existing().messageCount
+            && incoming().unreadByAdmin == existing().unreadByAdmin
+            && incoming().lastMessagePreview == existing().lastMessagePreview
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'unreadByVisitor',
+              'updatedAt'
+            ]))
+        );
+
+      allow delete: if isValidId(chatId) && (isAdmin() || isChatOwner(chatId));
+
+      // --- /chats/{chatId}/messages/{messageId} ---
+      match /messages/{messageId} {
+        allow get: if isValidId(chatId) && isValidId(messageId) && (isAdmin() || isChatOwner(chatId));
+        allow list: if isAdmin() || isChatOwner(chatId);
+
+        allow create: if isValidId(chatId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/chats/$(chatId))
+          && (
+            (isAdmin()
+              && incoming().sender == 'host'
+              && incoming().readByAdmin == true
+              && incoming().readByVisitor == false)
+            || (isChatOwner(chatId)
+              && incoming().sender == 'visitor'
+              && incoming().readByVisitor == true
+              && incoming().readByAdmin == false
+              && get(/databases/$(database)/documents/chats/$(chatId)).data.status == 'open')
+          );
+
+        allow update: if isValidId(chatId)
+          && isValidId(messageId)
+          && isValidChatMessage(incoming())
+          && incoming().sender == existing().sender
+          && incoming().senderName == existing().senderName
+          && incoming().text == existing().text
+          && incoming().createdAt == existing().createdAt
+          && (
+            (isAdmin()
+              && incoming().readByVisitor == existing().readByVisitor
+              && incoming().diff(existing()).affectedKeys().hasOnly(['readByAdmin']))
+            || (isChatOwner(chatId)
+              && incoming().readByAdmin == existing().readByAdmin
+              && incoming().readByVisitor == true
+              && incoming().diff(existing()).affectedKeys().hasOnly(['readByVisitor']))
+          );
+
+        allow delete: if isValidId(chatId) && isValidId(messageId) && (isAdmin() || isChatOwner(chatId));
+      }
+
+      // --- /chats/{chatId}/calls/{callId} ---
+      match /calls/{callId} {
+        allow get: if isValidId(chatId) && isValidId(callId) && (isAdmin() || isChatOwner(chatId));
+        allow list: if isAdmin() || isChatOwner(chatId);
+
+        allow create: if isValidId(chatId)
+          && isValidId(callId)
+          && (isAdmin() || isChatOwner(chatId))
+          && isValidCallSession(incoming())
+          && incoming().callerUid == request.auth.uid
+          && incoming().status == 'ringing'
+          && incoming().answerSdp == ''
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/chats/$(chatId))
+          && (
+            (isAdmin() && incoming().callerRole == 'host')
+            || (isChatOwner(chatId) && incoming().callerRole == 'visitor')
+          );
+
+        allow update: if isValidId(chatId)
+          && isValidId(callId)
+          && (isAdmin() || isChatOwner(chatId))
+          && isValidCallSession(incoming())
+          && incoming().callType == existing().callType
+          && incoming().callerUid == existing().callerUid
+          && incoming().callerRole == existing().callerRole
+          && incoming().callerName == existing().callerName
+          && incoming().offerSdp == existing().offerSdp
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status', 'answerSdp', 'updatedAt']);
+
+        allow delete: if isValidId(chatId) && isValidId(callId) && (isAdmin() || isChatOwner(chatId));
+
+        match /callerCandidates/{candId} {
+          allow get: if isValidId(chatId) && isValidId(callId) && isValidId(candId) && (isAdmin() || isChatOwner(chatId));
+          allow list: if isAdmin() || isChatOwner(chatId);
+          allow create: if isValidId(chatId)
+            && isValidId(callId)
+            && isValidId(candId)
+            && (isAdmin() || isChatOwner(chatId))
+            && isValidIceCandidate(incoming())
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isValidId(chatId) && isValidId(callId) && isValidId(candId) && (isAdmin() || isChatOwner(chatId));
+        }
+
+        match /calleeCandidates/{candId} {
+          allow get: if isValidId(chatId) && isValidId(callId) && isValidId(candId) && (isAdmin() || isChatOwner(chatId));
+          allow list: if isAdmin() || isChatOwner(chatId);
+          allow create: if isValidId(chatId)
+            && isValidId(callId)
+            && isValidId(candId)
+            && (isAdmin() || isChatOwner(chatId))
+            && isValidIceCandidate(incoming())
+            && incoming().createdAt == request.time;
+          allow update: if false;
+          allow delete: if isValidId(chatId) && isValidId(callId) && isValidId(candId) && (isAdmin() || isChatOwner(chatId));
+        }
+      }
+    }
+
+    // --- /activity_logs/{logId} ---
+    match /activity_logs/{logId} {
+      allow get: if isValidId(logId) && isAdmin();
+      allow list: if isAdmin();
+
+      allow create: if isValidId(logId)
+        && isVerifiedUser()
+        && isValidActivityLog(incoming())
+        && incoming().actorUid == request.auth.uid
+        && incoming().actorEmail.lower() == request.auth.token.email.lower()
+        && incoming().createdAt == request.time;
+
+      allow update: if isValidId(logId)
+        && isAdmin()
+        && isValidActivityLog(incoming())
+        && incoming().actorUid == existing().actorUid
+        && incoming().actorEmail == existing().actorEmail
+        && incoming().actorName == existing().actorName
+        && incoming().eventType == existing().eventType
+        && incoming().details == existing().details
+        && incoming().createdAt == existing().createdAt
+        && incoming().diff(existing()).affectedKeys().hasOnly(['emailNotified']);
+
+      allow delete: if isValidId(logId) && isAdmin();
+    }
+
+    // --- /admin_profiles/{uid} ---
+    match /admin_profiles/{uid} {
+      allow get: if isValidId(uid) && isAdmin() && request.auth.uid == uid;
+      allow list: if false;
+      allow create: if isValidId(uid)
+        && isAdmin()
+        && request.auth.uid == uid
+        && isValidAdminProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isValidId(uid)
+        && isAdmin()
+        && request.auth.uid == uid
+        && isValidAdminProfile(incoming(), uid)
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    // --- /settings/{settingId} ---
+    match /settings/{settingId} {
+      allow get: if settingId == 'platform' && isVerifiedUser();
+      allow list: if false;
+      allow create: if settingId == 'platform'
+        && isAdmin()
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow update: if settingId == 'platform'
+        && isAdmin()
+        && isValidPlatformSettings(incoming())
+        && incoming().updatedAt == request.time;
+      allow delete: if false;
+    }
+  }
+}
